@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Addis Prime-Plot Intelligence</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #020617;
+            --card: #0b1224;
+            --glass: rgba(15, 23, 42, 0.74);
+            --accent: #38bdf8;
+            --success: #22c55e;
+            --muted: #94a3b8;
+            --text: #f8fafc;
+            --border: rgba(56, 189, 248, 0.26);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Space Grotesk', sans-serif; }
+        body { background: radial-gradient(circle at 15% 20%, #11203f 0%, var(--bg) 45%); color: var(--text); height: 100vh; overflow: hidden; }
+        .dashboard { display: grid; grid-template-columns: 350px 1fr 390px; height: 100vh; gap: 10px; padding: 10px; }
+        .panel { background: var(--glass); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; backdrop-filter: blur(12px); overflow-y: auto; }
+        .header span { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+        .header h1 { color: var(--accent); font-size: 1.4rem; margin-top: 3px; }
+        .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+        .field input, .field select {
+            background: #0f172a;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            color: var(--text);
+            border-radius: 8px;
+            padding: 9px;
+            font-size: 13px;
+        }
+        .btn-row { display: grid; gap: 8px; }
+        .btn {
+            border: none; border-radius: 8px; padding: 11px;
+            cursor: pointer; font-weight: 700; font-size: 12px; text-transform: uppercase;
+            transition: 0.2s ease;
+        }
+        .btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #041019; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(56, 189, 248, 0.3); }
+        .btn-ghost { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+        .btn-ghost:hover { background: rgba(56, 189, 248, 0.09); }
+        #map { width: 100%; height: 100%; border-radius: 12px; }
+        .map-wrap { position: relative; }
+        .map-overlay {
+            position: absolute; top: 14px; left: 14px; z-index: 999;
+            background: rgba(2, 6, 23, 0.84); border: 1px solid var(--border);
+            border-radius: 10px; padding: 8px 10px; color: var(--muted); font-size: 12px;
+        }
+        .status { color: var(--muted); font-size: 12px; }
+        .badge {
+            display: inline-block; padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+            border: 1px solid rgba(56, 189, 248, 0.5); color: #dbeafe; background: rgba(30, 64, 175, 0.22);
+        }
+        .badge.prime { border-color: rgba(34, 197, 94, 0.5); color: #dcfce7; background: rgba(22, 163, 74, 0.2); }
+        .card { background: var(--card); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 12px; }
+        .gauge { font-size: 2.2rem; color: var(--accent); text-align: center; font-weight: 700; margin: 6px 0; }
+        .scan { color: var(--accent); font-weight: 700; animation: pulse 1.3s infinite; display: none; }
+        @keyframes pulse { 0% { opacity: 0.35; } 50% { opacity: 1; } 100% { opacity: 0.35; } }
+        @media (max-width: 1300px) { .dashboard { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto; height: auto; } }
+    </style>
+</head>
+<body>
+{% csrf_token %}
+<div class="dashboard">
+    <aside class="panel">
+        <div class="header">
+            <span>Addis Urban OS</span>
+            <h1>Mebrat Tefa Console</h1>
+        </div>
+
+        <div class="field-grid">
+            <div class="field"><label>Latitude</label><input id="lat" type="number" step="0.000001" value="9.03"></div>
+            <div class="field"><label>Longitude</label><input id="lon" type="number" step="0.000001" value="38.75"></div>
+        </div>
+
+        <div class="field">
+            <label>Sub City</label>
+            <select id="sub_city">
+                <option>Bole</option><option>Arada</option><option>Kirkos</option><option>Yeka</option>
+                <option>Lideta</option><option>Nifas Silk-Lafto</option><option>Unknown</option>
+            </select>
+        </div>
+
+        <div class="btn-row">
+            <button class="btn btn-ghost" id="btnRandom"> Fetch New Location</button>
+            <!-- <button class="btn btn-ghost" id="btnFetch">🛰️ Fetch OSM Features</button> -->
+            <button class="btn btn-primary" id="btnPredict"> Predict Prime Potential</button>
+            <div id="scan" class="scan">SCANNING URBAN GRID...</div>
+        </div>
+
+        <div class="card">
+            <div id="modelInfo">Model: loading...</div>
+        </div>
+
+        <div class="field-grid" id="featureInputs"></div>
+    </aside>
+
+    <main class="panel map-wrap">
+        <div class="map-overlay" id="mapStatus">Click map to lock location and fetch features.</div>
+        <div id="map"></div>
+    </main>
+
+    <aside class="panel">
+        <div class="header"><span>Inference</span><h1>Intelligence Report</h1></div>
+        <div class="card">
+            <div id="classBadge" class="badge">Awaiting Prediction</div>
+            <div id="probability" class="gauge">Awaiting</div>
+            <div class="status" id="resultText">Select a point, fetch features, and run prediction.</div>
+        </div>
+        <div class="card"><canvas id="radarChart" height="240"></canvas></div>
+        <div class="card"><div class="status" id="contextTip">Tip: map click auto-updates coordinates and can trigger feature retrieval.</div></div>
+    </aside>
+</div>
+
+<script>
+    const featureFields = [
+        ["bank_atm_density", "Banks/ATMs"],
+        ["office_density", "Offices"],
+        ["hotel_count", "Hotels"],
+        ["supermarket_count", "Supermarkets"],
+        ["healthcare_proximity", "Health Distance (m)"],
+        ["school_density", "Schools"],
+        ["dist_to_city_center", "City Center Dist (m)"],
+        ["industrial_zone_dist", "Industrial Dist (m)"],
+        ["green_space_area", "Green Space Area"],
+        ["construction_site_count", "Construction Sites"],
+    ];
+
+    const featureInputs = document.getElementById("featureInputs");
+    featureFields.forEach(([key, label]) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "field";
+        wrapper.innerHTML = `<label>${label}</label><input id="${key}" type="number" value="0">`;
+        featureInputs.appendChild(wrapper);
+    });
+
+    function getCsrfToken() {
+        const cookie = document.cookie.split(";").find(row => row.trim().startsWith("csrftoken="));
+        if (cookie) return cookie.split("=")[1];
+
+        const hiddenToken = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        return hiddenToken ? hiddenToken.value : "";
+    }
+
+    const map = L.map('map').setView([9.03, 38.75], 13);
+
+    // Replace dark layer with visible/light layer
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let marker = null;
+    let circle = null;
+
+    const radarCtx = document.getElementById('radarChart').getContext('2d');
+    const radarChart = new Chart(radarCtx, {
+        type: 'radar',
+        data: { labels: ['Banks', 'Offices', 'Hotels', 'Malls', 'Schools', 'Construction'], datasets: [{ data: [0,0,0,0,0,0], borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.2)', borderWidth: 2 }] },
+        options: { plugins: { legend: { display: false } }, scales: { r: { ticks: { display: false }, grid: { color: '#1e293b' }, pointLabels: { color: '#94a3b8' } } } }
+    });
+
+    function setPoint(lat, lon) {
+        if (marker) map.removeLayer(marker);
+        if (circle) map.removeLayer(circle);
+        marker = L.circleMarker([lat, lon], { radius: 8, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.85 }).addTo(map);
+        circle = L.circle([lat, lon], { radius: 500, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.15 }).addTo(map);
+    }
+
+    map.on('click', async (event) => {
+        const lat = event.latlng.lat;
+        const lon = event.latlng.lng;
+        document.getElementById('lat').value = lat.toFixed(6);
+        document.getElementById('lon').value = lon.toFixed(6);
+        setPoint(lat, lon);
+        document.getElementById('mapStatus').innerText = `Coordinate locked: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+        await fetchLocationFeatures();
+    });
+
+    async function fetchLocationFeatures() {
+        const lat = Number(document.getElementById('lat').value);
+        const lon = Number(document.getElementById('lon').value);
+        document.getElementById('scan').style.display = 'block';
+
+        try {
+            const response = await fetch('/api/v1/fetch-location/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                body: JSON.stringify({ latitude: lat, longitude: lon, radius_m: 500 })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Feature fetch failed');
+
+            featureFields.forEach(([key]) => { document.getElementById(key).value = data[key] ?? 0; });
+            document.getElementById('sub_city').value = data.sub_city || 'Unknown';
+            radarChart.data.datasets[0].data = [data.bank_atm_density, data.office_density, data.hotel_count, data.supermarket_count, data.school_density, data.construction_site_count];
+            radarChart.update();
+            const sourceText = data.source === 'fallback' ? 'Fallback estimates used (OSM unavailable).' : 'Live OSM features loaded.';
+            document.getElementById('contextTip').innerText = `${sourceText} Around ${data.sub_city}. Radius ${data.radius_m}m.`;
+        } catch (error) {
+            document.getElementById('contextTip').innerText = error.message;
+        } finally {
+            document.getElementById('scan').style.display = 'none';
+        }
+    }
+
+    function collectPayload() {
+        const payload = {};
+        featureFields.forEach(([key]) => payload[key] = Number(document.getElementById(key).value || 0));
+        payload.sub_city = document.getElementById('sub_city').value;
+        return payload;
+    }
+
+    async function predictPotential() {
+        document.getElementById('scan').style.display = 'block';
+        try {
+            const response = await fetch('/api/v1/predict/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                body: JSON.stringify(collectPayload())
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Prediction failed');
+
+            document.getElementById('resultText').innerText = result.result_text;
+
+            const badge = document.getElementById('classBadge');
+            badge.className = result.prediction === 1 ? 'badge prime' : 'badge';
+            badge.innerText = result.class_name;
+
+            if (circle) {
+                const color = result.prediction === 1 ? '#22c55e' : '#38bdf8';
+                circle.setStyle({ color, fillColor: color });
+                marker.setStyle({ color, fillColor: color });
+            }
+
+            renderPrediction(result);
+        } catch (error) {
+            document.getElementById('resultText').innerText = error.message;
+        } finally {
+            document.getElementById('scan').style.display = 'none';
+        }
+    }
+
+    function renderPrediction(data) {
+      const raw = Number(data.prime_probability ?? data.prediction_probability ?? 0);
+      const percent = raw <= 1 ? raw * 100 : raw;
+      const areaType = percent > 50 ? "Business Area" : "Residential";
+
+      // write into existing gauge element
+      const el = document.getElementById("probability");
+      if (el) el.textContent = areaType;
+    }
+
+    function randomLocation() {
+        const subCityBounds = {
+            "Bole": { latMin: 9.000, latMax: 9.040, lonMin: 38.760, lonMax: 38.820 },
+            "Yeka": { latMin: 9.040, latMax: 9.090, lonMin: 38.730, lonMax: 38.810 },
+            "Arada": { latMin: 9.020, latMax: 9.060, lonMin: 38.700, lonMax: 38.760 },
+            "Kirkos": { latMin: 9.000, latMax: 9.030, lonMin: 38.700, lonMax: 38.760 },
+            "Lideta": { latMin: 8.950, latMax: 9.030, lonMin: 38.650, lonMax: 38.730 },
+            "Nifas Silk-Lafto": { latMin: 8.950, latMax: 9.030, lonMin: 38.650, lonMax: 38.720 }
+        };
+
+        const selectableCities = Object.keys(subCityBounds);
+        const selectedCity = selectableCities[Math.floor(Math.random() * selectableCities.length)];
+        const bounds = subCityBounds[selectedCity];
+
+        const lat = bounds.latMin + Math.random() * (bounds.latMax - bounds.latMin);
+        const lon = bounds.lonMin + Math.random() * (bounds.lonMax - bounds.lonMin);
+
+        document.getElementById('sub_city').value = selectedCity;
+        document.getElementById('lat').value = lat.toFixed(6);
+        document.getElementById('lon').value = lon.toFixed(6);
+        map.setView([lat, lon], 14);
+        setPoint(lat, lon);
+        document.getElementById('mapStatus').innerText = `Random ${selectedCity} location selected: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    }
+
+    async function fetchNewLocationWithFeatures() {
+        randomLocation();
+        document.getElementById('mapStatus').innerText += ' · fetching OSM features...';
+        await fetchLocationFeatures();
+    }
+
+    // Safe bindings (btnFetch is currently removed in HTML)
+    const btnFetch = document.getElementById('btnFetch');
+    if (btnFetch) btnFetch.addEventListener('click', fetchLocationFeatures);
+
+    const btnPredict = document.getElementById('btnPredict');
+    if (btnPredict) btnPredict.addEventListener('click', predictPotential);
+
+    const btnRandom = document.getElementById('btnRandom');
+    if (btnRandom) btnRandom.addEventListener('click', fetchNewLocationWithFeatures);
+
+    // Use Django-resolved URL (avoids wrong relative path issues)
+    const MODEL_INFO_URL = "{% url 'model-info' %}";
+
+    async function refreshModelInfo() {
+      const el = document.getElementById('modelInfo');
+      try {
+        const res = await fetch(MODEL_INFO_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        el.textContent = `Model: trained=${data.model_trained} · rows=${data.dataset_size}`;
+      } catch (e) {
+        el.textContent = 'Model: unavailable';
+      }
+    }
+
+    refreshModelInfo();
+    setInterval(refreshModelInfo, 5000);
+</script>
+</body>
+</html>

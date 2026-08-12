@@ -23,11 +23,11 @@ from drf_yasg import openapi
 # Swagger schema view configuration
 schema_view = get_schema_view(
     openapi.Info(
-        title="Diabetes Prediction API",
+        title="Prime Plot Predictor API",
         default_version='v1',
-        description="API for diabetes prediction using machine learning with automated retraining",
+        description="API for prime plot prediction using machine learning with geospatial data",
         terms_of_service="https://www.google.com/policies/terms/",
-        contact=openapi.Contact(email="contact@diabetesprediction.local"),
+        contact=openapi.Contact(email="contact@primeplot.local"),
         license=openapi.License(name="BSD License"),
     ),
     public=True,

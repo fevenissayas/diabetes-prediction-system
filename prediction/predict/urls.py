@@ -1,14 +1,15 @@
 from django.urls import path
 from . import views
+from .views import ModelInfoAPI
 
 urlpatterns = [
-    # Web interface
-    path('', views.predict_diabetes_view, name='predict_diabetes'),
+    # Web Interface (The Map Dashboard)
+    path('', views.predict_prime_plot_view, name='predict_prime_plot'),
     
-    # API endpoints
-    path('api/predict/', views.DiabetesPredictionAPI.as_view(), name='api_predict'),
-    path('api/model-info/', views.ModelInfoAPI.as_view(), name='api_model_info'),
-    path('api/train/', views.TrainModelAPI.as_view(), name='api_train_model'),
-    path('api/generate-data/', views.GenerateDataAPI.as_view(), name='api_generate_data'),
-    path('api/trigger-retraining/', views.TriggerRetrainingAPI.as_view(), name='api_trigger_retraining'),
+    # API Endpoints (Version 1)
+    path('api/v1/predict/', views.PrimePlotAPI.as_view(), name='api_predict'),
+    path('api/v1/fetch-location/', views.FetchLocationFeaturesAPI.as_view(), name='api_fetch_location'),
+    path('api/v1/model/info/', ModelInfoAPI.as_view(), name='model-info'),
+    path('api/v1/train/', views.TrainModelAPI.as_view(), name='api_train_model'),
+    path('api/v1/train/queue/', views.QueueRetrainAPI.as_view(), name='api_train_queue'),
 ]

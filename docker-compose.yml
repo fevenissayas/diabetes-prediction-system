@@ -1,0 +1,45 @@
+version: "3.8"
+
+services:
+  web:
+    build: .
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./prediction:/app
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    user: "${UID:-1000}:${GID:-1000}"
+    depends_on:
+      - redis
+
+  celery_worker:
+    build: .
+    command: celery -A prediction worker -l info
+    volumes:
+      - ./prediction:/app
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    user: "${UID:-1000}:${GID:-1000}"
+    depends_on:
+      - redis
+
+  celery_beat:
+    build: .
+    command: celery -A prediction beat -l info
+    volumes:
+      - ./prediction:/app
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    user: "${UID:-1000}:${GID:-1000}"
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"

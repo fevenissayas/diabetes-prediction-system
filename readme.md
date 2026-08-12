@@ -1,7 +1,7 @@
 
-# Diabetes Prediction System
+# Addis Prime-Plot Predictor
 
-A Django-based web application for predicting diabetes risk using a machine learning model, with Celery for background tasks and automated retraining.
+A Django-based geospatial intelligence application for classifying Addis Ababa coordinates as either a Prime Commercial Hub or a Quiet Residential Zone, with Celery for background retraining.
 
 ## Setup
 
@@ -29,8 +29,8 @@ python manage.py collectstatic
 
 ```bash
 python -c "
-from predict.ml_model import DiabetesPredictionModel
-model = DiabetesPredictionModel()
+from predict.ml_model import PrimePlotPredictionModel
+model = PrimePlotPredictionModel()
 result = model.train_model()
 print('Initial model trained successfully!')
 print(f'Model accuracy: {result[\"accuracy\"]:.4f}')
@@ -77,20 +77,16 @@ celery -A prediction worker --beat --loglevel=info
 curl -X GET http://127.0.0.1:8000/predict/api/model-info/
 ```
 
-* **Predict diabetes**
+* **Predict prime commercial potential**
 
 ```bash
 curl -X POST http://127.0.0.1:8000/predict/api/predict/ \
   -H "Content-Type: application/json" \
   -d '{
-    "pregnancies": 6,
-    "glucose": 148,
-    "blood_pressure": 72,
-    "skin_thickness": 35,
-    "insulin": 0,
-    "bmi": 33.6,
-    "diabetes_pedigree": 0.627,
-    "age": 50
+    "main_road_buffer_m": 120,
+    "lrt_proximity_m": 300,
+    "amenity_density_500m": 55,
+    "intersection_index": 1
   }'
 ```
 
